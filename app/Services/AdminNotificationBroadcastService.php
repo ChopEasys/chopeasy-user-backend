@@ -21,17 +21,19 @@ class AdminNotificationBroadcastService
             match ($category) {
                 'new' => $users->where('created_at', '>=', now()->subDays(30)),
                 'inactive' => $users->whereDoesntHave('orders', function ($orders) {
+                    // A customer has purchased once any amount has been paid,
+                    // including the first installment of a running plan.
                     $orders->where('payment_status', 'paid')
-                        ->orWhere(function ($installment) {
-                            $installment->where('payment_status', 'installment')
-                                ->where('remaining_amount', '<=', 0);
-                        });
+                        ->orWhere('amount_paid', '>', 0);
                 }),
-                // The mobile Budget Planner is backed by the user's cart. A cart
-                // with items is the persisted signal that planning has started.
+                // An active installment plan with a wallet balance below its
+                // next scheduled deduction is an incomplete budget plan.
                 'incomplete_planner' => $users->whereExists(function ($query) {
-                    $query->select(DB::raw(1))->from('carts')
-                        ->whereColumn('carts.user_id', 'users.id');
+                    $query->select(DB::raw(1))->from('orders')
+                        ->whereColumn('orders.user_id', 'users.id')
+                        ->whereIn('orders.payment_type', ['daily', 'weekly', 'monthly'])
+                        ->where('orders.remaining_amount', '>', 0)
+                        ->whereRaw("users.main_wallet < LEAST(CASE\n                            WHEN orders.custom_amount > 0 THEN orders.custom_amount\n                            WHEN orders.payment_type = 'daily' THEN ROUND(orders.total_amount / 30, 2)\n                            WHEN orders.payment_type = 'weekly' THEN ROUND(orders.total_amount / GREATEST(COALESCE(NULLIF(orders.installment_count, 0), 4), 1), 2)\n                            WHEN orders.payment_type = 'monthly' THEN ROUND(orders.total_amount / GREATEST(COALESCE(NULLIF(orders.installment_count, 0), 2), 1), 2)\n                            ELSE 0\n                        END, orders.remaining_amount)");
                 }),
                 'all' => null,
                 default => abort(422, 'Unsupported customer category.'),
