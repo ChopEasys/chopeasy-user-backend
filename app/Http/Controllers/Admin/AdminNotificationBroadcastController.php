@@ -61,10 +61,21 @@ class AdminNotificationBroadcastController extends Controller
     {
         $data = $request->validate([
             'audience' => 'required|in:customer,vendor,agent',
+            'category' => 'nullable|string|in:all,new,inactive,incomplete_planner,unfulfilled_orders',
             'title' => 'required|string|max:120',
             'message' => 'required|string|max:2000',
         ]);
-        $count = $broadcasts->send($data['audience'], $data['title'], $data['message']);
+        $category = $data['category'] ?? 'all';
+        $allowedCategories = match ($data['audience']) {
+            'customer' => ['all', 'new', 'inactive', 'incomplete_planner'],
+            'vendor' => ['all', 'new', 'unfulfilled_orders'],
+            default => ['all'],
+        };
+        if (!in_array($category, $allowedCategories, true)) {
+            return response()->json(['message' => 'The selected category does not match the notification audience.'], 422);
+        }
+
+        $count = $broadcasts->send($data['audience'], $data['title'], $data['message'], $category);
 
         return response()->json(['message' => 'Notification queued.', 'queued_count' => $count]);
     }

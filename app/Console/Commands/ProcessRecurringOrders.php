@@ -181,17 +181,36 @@ class ProcessRecurringOrders extends Command
                 // the hourly scheduler retries this same daily plan every hour.
                 $order->save();
     
-                Transaction::create([
-                    'user_id' => $user->id,
-                    'order_id' => $order->id,
-                    'type' => 'deduction',
-                    'source_wallet' => 'main_wallet',
-                    'destination_wallet' => 'main_wallet',
-                    'amount' => $deduction,
-                    'reference' => $order->order_number,
-                    'status' => 'failed',
-                    'description' => "Failed {$order->payment_type} deduction due to insufficient funds",
-                ]);
+                // Keep the wallet history concise: record at most five failed
+                // attempts for this order between successful deductions. This
+                // does not affect the recurring deduction attempt above/below.
+                $lastSuccessfulDeduction = Transaction::where('user_id', $user->id)
+                    ->where('order_id', $order->id)
+                    ->where('type', 'deduction')
+                    ->where('status', 'successful')
+                    ->latest('created_at')
+                    ->value('created_at');
+
+                $failedAttemptsInCurrentStreak = Transaction::where('user_id', $user->id)
+                    ->where('order_id', $order->id)
+                    ->where('type', 'deduction')
+                    ->where('status', 'failed')
+                    ->when($lastSuccessfulDeduction, fn ($query) => $query->where('created_at', '>', $lastSuccessfulDeduction))
+                    ->count();
+
+                if ($failedAttemptsInCurrentStreak < 5) {
+                    Transaction::create([
+                        'user_id' => $user->id,
+                        'order_id' => $order->id,
+                        'type' => 'deduction',
+                        'source_wallet' => 'main_wallet',
+                        'destination_wallet' => 'main_wallet',
+                        'amount' => $deduction,
+                        'reference' => $order->order_number,
+                        'status' => 'failed',
+                        'description' => "Failed {$order->payment_type} deduction due to insufficient funds",
+                    ]);
+                }
     
                 if ($deduction > 0) {
     
