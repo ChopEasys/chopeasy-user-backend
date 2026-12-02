@@ -125,6 +125,11 @@ Route::post('request-tier-upgrade', [AgentController::class, 'requestTierUpgrade
         Route::post('/bank-account/resolve', [BankAccountController::class, 'resolve']);
         Route::post('/withdraw', [BankAccountController::class, 'withdraw']);
 
+        Route::get('/notifications', [NotificationController::class, 'vendorNotifications']);
+        Route::get('/notifications/all', [NotificationController::class, 'allNotifications']);
+        Route::post('/notifications/{id}/read', [NotificationController::class, 'markOneAsRead']);
+        Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+
         Route::prefix('vendor')->middleware('auth:api')->group(function () {
             Route::get('subcategories', [VendorProductController::class, 'getSubcategories']);
             Route::post('products-by-category', [VendorProductController::class, 'getProductsByCategory']);

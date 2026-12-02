@@ -35,7 +35,7 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        if (!$user || $user->user_type !== 'vendor') {
+        if (!$user) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -44,7 +44,7 @@ class NotificationController extends Controller
             ->latest()
             ->limit(50)
             ->get()
-            ->filter(fn ($n) => $this->vendorNotificationIsRelevant($n))
+            ->filter(fn ($n) => $user->user_type !== 'vendor' || $this->vendorNotificationIsRelevant($n))
             ->map(function ($notification) {
                 $data = is_array($notification->data)
                     ? $notification->data
@@ -77,7 +77,7 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        if (!$user || $user->user_type !== 'vendor') {
+        if (!$user) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -89,7 +89,7 @@ class NotificationController extends Controller
             ->paginate($perPage, ['*'], 'page', $page);
 
         $formattedNotifications = collect($notifications->items())
-            ->filter(fn ($n) => $this->vendorNotificationIsRelevant($n))
+            ->filter(fn ($n) => $user->user_type !== 'vendor' || $this->vendorNotificationIsRelevant($n))
             ->map(function ($notification) {
                 $data = is_array($notification->data)
                     ? $notification->data
@@ -128,7 +128,7 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        if (!$user || $user->user_type !== 'vendor') {
+        if (!$user) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -138,7 +138,7 @@ class NotificationController extends Controller
             return response()->json(['error' => 'Notification not found'], 404);
         }
 
-        if (!$this->vendorNotificationIsRelevant($notification)) {
+        if ($user->user_type === 'vendor' && !$this->vendorNotificationIsRelevant($notification)) {
             return response()->json(['error' => 'Notification not found'], 404);
         }
 
@@ -156,7 +156,7 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        if (!$user || $user->user_type !== 'vendor') {
+        if (!$user) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
