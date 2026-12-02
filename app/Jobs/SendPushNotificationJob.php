@@ -13,6 +13,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Minishlink\WebPush\MessageSentReport;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
@@ -32,11 +33,15 @@ class SendPushNotificationJob implements ShouldQueue
      */
     public array $backoff = [300, 300, 300];
 
+    /** Stable notification ID keeps queue retries from creating duplicate rows. */
+    public string $notificationId;
+
     public function __construct(
         public int $userId,
         public string $type,
         public array $payload
     ) {
+        $this->notificationId = (string) Str::uuid();
     }
 
     /**
@@ -59,6 +64,10 @@ class SendPushNotificationJob implements ShouldQueue
             }
         }
 
+        // Persist every push so it appears in the user's in-app notification
+        // history even when delivery succeeds on a device/browser.
+        $this->storeAsDatabaseNotification();
+
         // 1. Fetch all active (non-expired) subscriptions for the user
         $subscriptions = PushSubscription::where('user_id', $this->userId)
             ->where(function ($query) {
@@ -67,9 +76,9 @@ class SendPushNotificationJob implements ShouldQueue
             })
             ->get();
 
-        // 2. If no subscriptions exist, store as database notification fallback
+        // 2. With no push subscriptions, the persisted in-app notification is
+        //    still available in notification history.
         if ($subscriptions->isEmpty()) {
-            $this->storeAsDatabaseNotification();
             return;
         }
 
@@ -86,15 +95,9 @@ class SendPushNotificationJob implements ShouldQueue
             }
         }
 
-        $anySuccess = false;
-
         // 4. Deliver to native mobile devices via the Expo Push API.
         if (!empty($expoTokens)) {
             $expoResult = app(\App\Services\ExpoPushService::class)->send($expoTokens, $this->payload);
-
-            if ($expoResult['success']) {
-                $anySuccess = true;
-            }
 
             // Prune tokens Expo reported as no longer registered.
             foreach ($expoResult['invalid_tokens'] as $deadToken) {
@@ -134,7 +137,7 @@ class SendPushNotificationJob implements ShouldQueue
                 $endpoint = $report->getEndpoint();
 
                 if ($report->isSuccess()) {
-                    $anySuccess = true;
+                    continue;
                 } elseif ($report->getResponse() && in_array($report->getResponse()->getStatusCode(), [404, 410])) {
                     // On 404/410: subscription is expired/invalid, remove from database
                     PushSubscription::where('user_id', $this->userId)
@@ -158,10 +161,7 @@ class SendPushNotificationJob implements ShouldQueue
             }
         }
 
-        // 6. If nothing was delivered on any channel, store as database fallback.
-        if (!$anySuccess) {
-            $this->storeAsDatabaseNotification();
-        }
+        // The in-app notification was saved before attempting push delivery.
     }
 
     /**
@@ -189,7 +189,7 @@ class SendPushNotificationJob implements ShouldQueue
     }
 
     /**
-     * Store the notification as an unread database notification fallback.
+     * Store the notification as an unread database notification.
      */
     private function storeAsDatabaseNotification(): void
     {
@@ -202,7 +202,14 @@ class SendPushNotificationJob implements ShouldQueue
             return;
         }
 
-        $user->notify(new PushNotificationFallback($this->type, $this->payload));
+        $user->notifications()->firstOrCreate(
+            ['id' => $this->notificationId],
+            [
+                'type' => PushNotificationFallback::class,
+                'data' => (new PushNotificationFallback($this->type, $this->payload))->toArray($user),
+                'read_at' => null,
+            ]
+        );
 
         Log::info('Push notification stored as database fallback', [
             'user_id' => $this->userId,

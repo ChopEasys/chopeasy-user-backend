@@ -52,7 +52,7 @@ class NotificationController extends Controller
 
                 $orderId = $data['order_id'] ?? null;
                 $title = $data['title'] ?? 'New Notification';
-                $message = $data['message'] ?? ($orderId
+                $message = $data['message'] ?? $data['body'] ?? ($orderId
                     ? "Order #{$orderId} has an update."
                     : 'You have a new notification.');
 
@@ -97,7 +97,7 @@ class NotificationController extends Controller
 
                 $orderId = $data['order_id'] ?? null;
                 $title = $data['title'] ?? 'New Notification';
-                $message = $data['message'] ?? ($orderId
+                $message = $data['message'] ?? $data['body'] ?? ($orderId
                     ? "Order #{$orderId} has an update."
                     : 'You have a new notification.');
 
