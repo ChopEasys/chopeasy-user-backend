@@ -4,13 +4,13 @@ namespace App\Http\Controllers\v1\Users;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\User;
 use App\Models\Transaction;
 use App\Models\AgentWithdrawal;
 use App\Models\VendorPayout;
 use App\Models\RiderPayout;
+use App\Support\PaystackClient;
 
 class PaymentController extends Controller
 {
@@ -27,8 +27,12 @@ class PaymentController extends Controller
         $user = $request->user();
         $frontendUrl = rtrim(config('app.frontend_url'), '/');
 
-        $response = Http::withToken(env('PAYSTACK_SECRET_KEY'))
-            ->post(env('PAYSTACK_PAYMENT_URL') . '/transaction/initialize', [
+        if (!PaystackClient::configured()) {
+            return response()->json(['message' => 'Payment provider is not configured'], 503);
+        }
+
+        $response = PaystackClient::http()
+            ->post(PaystackClient::baseUrl() . '/transaction/initialize', [
                 'email'        => $user->email,
                 'amount'       => $amountInKobo,
                 'callback_url' => url('/api/v1/payment/callback'),
@@ -101,9 +105,7 @@ class PaymentController extends Controller
             ]);
         }
 
-        $response = Http::withToken(env('PAYSTACK_SECRET_KEY'))
-            ->get(env('PAYSTACK_PAYMENT_URL') . "/transaction/verify/{$reference}")
-            ->json();
+        $response = PaystackClient::get("transaction/verify/{$reference}")->json();
 
         return response()->json([
             'message' => 'Payment failed or not yet processed',
@@ -223,9 +225,7 @@ class PaymentController extends Controller
             return $existing;
         }
 
-        $response = Http::withToken(env('PAYSTACK_SECRET_KEY'))
-            ->get(env('PAYSTACK_PAYMENT_URL') . "/transaction/verify/{$reference}")
-            ->json();
+        $response = PaystackClient::get("transaction/verify/{$reference}")->json();
 
         if (!($response['status'] ?? false) || ($response['data']['status'] ?? null) !== 'success') {
             return null;

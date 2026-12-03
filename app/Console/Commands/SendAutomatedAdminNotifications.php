@@ -42,7 +42,7 @@ class SendAutomatedAdminNotifications extends Command
                             User::query()->where('user_type', 'customer')->where('is_active', true)
                                 ->where('created_at', '<=', now()->subMonth())
                                 ->whereNotIn('id', Transaction::query()->select('user_id')->where('type', 'deposit')->where('status', 'successful')),
-                            $audience, $automation->title, $automation->message, 'customer_funding_reminder'
+                            $audience, $automation->title, $automation->message, 'customer_funding_reminder', 'funding_reminder'
                         );
                     } else {
                         $broadcasts->send($audience, $automation->title, $automation->message);

@@ -62,14 +62,14 @@ class AdminNotificationBroadcastService
             abort(422, 'Unsupported agent category.');
         }
 
-        return $this->sendToUsers($users, $audience, $title, $message);
+        return $this->sendToUsers($users, $audience, $title, $message, 'admin_broadcast', $category);
     }
 
-    public function sendToUsers(Builder $users, string $audience, string $title, string $message, string $type = 'admin_broadcast'): int
+    public function sendToUsers(Builder $users, string $audience, string $title, string $message, string $type = 'admin_broadcast', string $category = 'all'): int
     {
         $count = 0;
         $users
-            ->select('id')->orderBy('id')->chunkById(500, function ($users) use ($audience, $title, $message, $type, &$count) {
+            ->select('id')->orderBy('id')->chunkById(500, function ($users) use ($audience, $title, $message, $type, $category, &$count) {
                 foreach ($users as $user) {
                     SendPushNotificationJob::dispatch($user->id, $type, [
                         'title' => $title,
@@ -77,6 +77,7 @@ class AdminNotificationBroadcastService
                         'message' => $message,
                         'type' => $type,
                         'audience' => $audience,
+                        'category' => $category,
                     ]);
                     $count++;
                 }
