@@ -13,6 +13,7 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\ClearOldReadNotifications::class,
         \App\Console\Commands\UpdateTrendingProducts::class,
         \App\Console\Commands\DeductionReminderCommand::class,
+        \App\Console\Commands\WeeklyDeductionReminderCommand::class,
         \App\Console\Commands\EvaluateAmbassadorRewardsCommand::class,
         \App\Console\Commands\SendAutomatedAdminNotifications::class,
     ];
@@ -33,6 +34,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('model:prune')->daily();
         $schedule->command('orders:process-recurring')->hourly()->withoutOverlapping();
         $schedule->command('push:deduction-reminders')->everyMinute();
+        $schedule->command('push:weekly-deduction-reminders')->weeklyOn(1, '08:00')->timezone('Africa/Lagos')->withoutOverlapping();
         $schedule->command('ambassador:evaluate-rewards')->daily();
         $schedule->command('notifications:send-admin-automations')->everyMinute()->withoutOverlapping();
     }

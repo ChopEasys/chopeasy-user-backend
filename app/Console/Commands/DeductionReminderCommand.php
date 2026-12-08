@@ -22,7 +22,7 @@ class DeductionReminderCommand extends Command
         // Query active savings plans with deductions due in the next minute window (60 minutes from now)
         $plans = Order::with('user')
             ->whereHas('user')
-            ->whereIn('payment_type', ['daily', 'weekly', 'monthly'])
+            ->whereIn('payment_type', ['weekly', 'monthly'])
             ->where('remaining_amount', '>', 0)
             ->where('payment_status', '!=', 'paid')
             ->whereBetween('next_due_date', [
