@@ -5,7 +5,6 @@ namespace App\Console\Commands;
 use App\Constants\PushNotificationType;
 use App\Models\Order;
 use App\Models\Transaction;
-use App\Notifications\InsufficientWalletBalanceNotification;
 use App\Services\PushDispatchService;
 use App\Services\VendorOrderPayoutNotifier;
 use Illuminate\Console\Command;
@@ -212,37 +211,8 @@ class ProcessRecurringOrders extends Command
                     ]);
                 }
     
-                if ($deduction > 0) {
-    
-                    // Only send insufficient funds email once per week per order
-                    // to avoid spamming users with repeated reminders
-                    $alreadyNotifiedThisWeek = Transaction::where('user_id', $user->id)
-                        ->where('order_id', $order->id)
-                        ->where('type', 'deduction')
-                        ->where('status', 'failed')
-                        ->where('created_at', '>=', now()->subDays(7))
-                        ->where('created_at', '<', now())
-                        ->exists();
-
-                    if (!$alreadyNotifiedThisWeek) {
-                        try {
-    
-                            $user->notify(
-                                new InsufficientWalletBalanceNotification(
-                                    $order,
-                                    $deduction
-                                )
-                            );
-    
-                        } catch (\Throwable $e) {
-    
-                            $this->warn(
-                                "Failed to send insufficient funds email for user {$user->id}, order #{$order->id}: "
-                                . $e->getMessage()
-                            );
-                        }
-                    }
-                }
+                // Insufficient-wallet reminders for recurring plans are delivered
+                // through push notifications, so do not send a duplicate email here.
     
                 $this->warn(
                     "Insufficient funds for user {$user->id}, order #{$order->id}"
