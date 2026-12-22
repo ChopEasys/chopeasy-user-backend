@@ -4,6 +4,7 @@ use App\Http\Controllers\v1\Admin\BlogController;
 use App\Http\Controllers\v1\Auth\AuthController;
 use App\Http\Controllers\v1\Auth\ForgotPasswordController;
 use App\Http\Controllers\v1\Auth\ResetPasswordController;
+use App\Http\Controllers\v1\Users\AccountDeletionRequestController;
 use App\Http\Controllers\v1\Users\AccountController;
 use App\Http\Controllers\v1\Users\CartController;
 use App\Http\Controllers\v1\Users\OrderController;
@@ -47,6 +48,10 @@ use App\Http\Controllers\Admin\AuditLogController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+
+    // Public web form used by people requesting deletion of a ChopEasy account.
+    Route::post('/account-deletion-requests', [AccountDeletionRequestController::class, 'store'])
+        ->middleware('throttle:5,1');
 
     Route::prefix('auth')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);
