@@ -18,7 +18,7 @@ class AccountDeletionRequestController extends Controller
             'details' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $supportEmail = config('services.account_deletion_email', 'chopeasyng@gmail.com');
+        $supportEmail = config('services.account_deletion_email', 'support@chopeasy.ng');
         $subject = 'ChopEasy account deletion request';
         $body = implode("\n", [
             'A user submitted an account deletion request through the ChopEasy website.',
@@ -41,7 +41,7 @@ class AccountDeletionRequestController extends Controller
             report($exception);
 
             return response()->json([
-                'message' => 'We could not send your request right now. Please email chopeasyng@gmail.com from the email address on your account.',
+                'message' => 'We could not send your request right now. Please email support@chopeasy.ng from the email address on your account.',
             ], 503);
         }
 
