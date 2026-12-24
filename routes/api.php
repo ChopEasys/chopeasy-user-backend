@@ -45,6 +45,7 @@ use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AdminAmbassadorController;
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\AdminTransactionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -185,7 +186,9 @@ Route::post('request-tier-upgrade', [AgentController::class, 'requestTierUpgrade
         Route::get('/admin/users', [AuthController::class, 'getAllUsersForAdmin']);
         Route::get('/admin/users/{id}', [AuthController::class, 'getSingleUserForAdmin']);
         Route::post('/admin/users/{id}/toggle-status', [AuthController::class, 'toggleUserStatus']);
-        Route::delete('/admin/users/{id}', [AuthController::class, 'deleteUser']);
+        Route::delete('/admin/users/{id}', [AuthController::class, 'deleteUser'])->middleware('permission:manage_users');
+        Route::post('/admin/users/{id}/wallet-adjustments', [AdminTransactionController::class, 'adjustWallet'])->middleware('permission:manage_users');
+        Route::get('/admin/transactions', [AdminTransactionController::class, 'index'])->middleware('permission:view_users');
 
         // Admin Dashboard
         Route::get('/admin/dashboard/metrics', [AdminDashboardController::class, 'metrics']);
