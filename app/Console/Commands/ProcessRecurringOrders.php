@@ -22,7 +22,26 @@ class ProcessRecurringOrders extends Command
             ->whereHas('user')
             ->whereIn('payment_type', ['daily', 'weekly', 'monthly'])
             ->where('remaining_amount', '>', 0)
-            ->where('next_due_date', '<=', now())
+            ->where(function ($query) {
+                $query->where('next_due_date', '<=', now())
+                    // Older versions advanced next_due_date after a failed
+                    // attempt. Pick up those unpaid plans after this fix too.
+                    ->orWhereExists(function ($failed) {
+                        $failed->selectRaw('1')
+                            ->from('transactions as failed_deductions')
+                            ->whereColumn('failed_deductions.order_id', 'orders.id')
+                            ->where('failed_deductions.type', 'deduction')
+                            ->where('failed_deductions.status', 'failed')
+                            ->whereNotExists(function ($successful) {
+                                $successful->selectRaw('1')
+                                    ->from('transactions as successful_deductions')
+                                    ->whereColumn('successful_deductions.order_id', 'failed_deductions.order_id')
+                                    ->where('successful_deductions.type', 'deduction')
+                                    ->where('successful_deductions.status', 'successful')
+                                    ->whereColumn('successful_deductions.created_at', '>', 'failed_deductions.created_at');
+                            });
+                    });
+            })
             ->get();
     
         foreach ($orders as $order) {
@@ -45,7 +64,6 @@ class ProcessRecurringOrders extends Command
                     : round($total / 30, 2);
     
                 $deduction = min($baseAmount, $remaining);
-                $order->next_due_date = now()->addDay();
             } elseif ($order->payment_type === 'weekly') {
                 $n = max(1, (int) ($order->installment_count ?: 4));
     
@@ -54,7 +72,6 @@ class ProcessRecurringOrders extends Command
                     : round($total / $n, 2);
     
                 $deduction = min($baseAmount, $remaining);
-                $order->next_due_date = now()->addWeek();
             } elseif ($order->payment_type === 'monthly') {
                 $n = max(1, (int) ($order->installment_count ?: 2));
     
@@ -63,7 +80,6 @@ class ProcessRecurringOrders extends Command
                     : round($total / $n, 2);
     
                 $deduction = min($baseAmount, $remaining);
-                $order->next_due_date = now()->addMonth();
             }
     
             if ($user->main_wallet >= $deduction) {
@@ -78,6 +94,15 @@ class ProcessRecurringOrders extends Command
     
                     $order->amount_paid += $deduction;
                     $order->remaining_amount -= $deduction;
+
+                    // Advance the schedule only after a successful deduction.
+                    // If the wallet is short, leave the order due so the next
+                    // scheduler run can retry after the user tops up.
+                    $order->next_due_date = match ($order->payment_type) {
+                        'daily' => now()->addDay(),
+                        'weekly' => now()->addWeek(),
+                        'monthly' => now()->addMonth(),
+                    };
     
                     if ($order->remaining_amount <= 0) {
     
@@ -176,13 +201,9 @@ class ProcessRecurringOrders extends Command
     
             } else {
 
-                // A failed attempt must move the due date forward too. Otherwise
-                // the hourly scheduler retries this same daily plan every hour.
-                $order->save();
-    
-                // Keep the wallet history concise: record at most five failed
-                // attempts for this order between successful deductions. This
-                // does not affect the recurring deduction attempt above/below.
+                // Keep one failure entry for the current unpaid streak. The
+                // due order is retried on the next minute without filling the
+                // wallet history with duplicate failures.
                 $lastSuccessfulDeduction = Transaction::where('user_id', $user->id)
                     ->where('order_id', $order->id)
                     ->where('type', 'deduction')
@@ -197,7 +218,7 @@ class ProcessRecurringOrders extends Command
                     ->when($lastSuccessfulDeduction, fn ($query) => $query->where('created_at', '>', $lastSuccessfulDeduction))
                     ->count();
 
-                if ($failedAttemptsInCurrentStreak < 5) {
+                if ($failedAttemptsInCurrentStreak === 0) {
                     Transaction::create([
                         'user_id' => $user->id,
                         'order_id' => $order->id,

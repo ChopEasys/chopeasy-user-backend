@@ -32,7 +32,7 @@ class Kernel extends ConsoleKernel
         //     app(RecentlyViewedRepositoryInterface::class)->clearOldViews();
         // })->daily();
         $schedule->command('model:prune')->daily();
-        $schedule->command('orders:process-recurring')->hourly()->withoutOverlapping();
+        $schedule->command('orders:process-recurring')->everyMinute()->withoutOverlapping();
         $schedule->command('push:deduction-reminders')->everyMinute();
         $schedule->command('push:weekly-deduction-reminders')->weeklyOn(1, '08:00')->timezone('Africa/Lagos')->withoutOverlapping();
         $schedule->command('ambassador:evaluate-rewards')->daily();
