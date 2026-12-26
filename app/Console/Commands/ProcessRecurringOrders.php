@@ -20,6 +20,15 @@ class ProcessRecurringOrders extends Command
     {
         $orders = Order::with(['user', 'items'])
             ->whereHas('user')
+            // Only unpaid installment plans with actual order lines can be
+            // charged. A stale balance on a cancelled/paid/empty order must
+            // never trigger another wallet deduction.
+            ->where('payment_status', 'installment')
+            ->where(function ($query) {
+                $query->whereNull('status')
+                    ->orWhere('status', '!=', 'cancelled');
+            })
+            ->whereHas('items')
             ->whereIn('payment_type', ['daily', 'weekly', 'monthly'])
             ->where('remaining_amount', '>', 0)
             ->where(function ($query) {
