@@ -39,7 +39,7 @@ class RiderPayoutRule extends Model
      */
     public static function findZoneForDistance(float $distance, ?string $regionId = 'NG-DEFAULT'): ?self
     {
-        return self::where('region_id', $regionId)
+        $matchingZone = self::where('region_id', $regionId)
             ->where('is_active', true)
             ->where('min_distance', '<=', $distance)
             ->where(function ($q) use ($distance) {
@@ -48,6 +48,33 @@ class RiderPayoutRule extends Model
             })
             ->orderBy('min_distance', 'desc')
             ->first();
+
+        if ($matchingZone) {
+            return $matchingZone;
+        }
+
+        // Treat small gaps between configured zones as part of the preceding
+        // zone. For example, if Zone A ends at 5 km and Zone B starts at 6 km,
+        // a 5.44 km trip still receives Zone A's fee instead of no zone fee.
+        // Do not extend the final zone beyond its configured maximum.
+        $precedingZone = self::where('region_id', $regionId)
+            ->where('is_active', true)
+            ->whereNotNull('max_distance')
+            ->where('max_distance', '<', $distance)
+            ->orderBy('max_distance', 'desc')
+            ->first();
+
+        if (!$precedingZone) {
+            return null;
+        }
+
+        $followingZone = self::where('region_id', $regionId)
+            ->where('is_active', true)
+            ->where('min_distance', '>', $distance)
+            ->orderBy('min_distance', 'asc')
+            ->first();
+
+        return $followingZone ? $precedingZone : null;
     }
 
     /**
