@@ -303,6 +303,12 @@ class VendorProductController extends Controller
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search'); // search term
         $categoryId = $request->get('category'); // category id from frontend
+        $landmark = trim((string) $request->get('landmark', ''));
+        $nearLatitude = $request->input('near_latitude');
+        $nearLongitude = $request->input('near_longitude');
+        $hasOrigin = is_numeric($nearLatitude) && is_numeric($nearLongitude)
+            && (float) $nearLatitude >= -90 && (float) $nearLatitude <= 90
+            && (float) $nearLongitude >= -180 && (float) $nearLongitude <= 180;
         $uom = $request->get('uom'); // unit filter
         $price = $request->get('price'); // price filter
         $sort = $request->get('sort', 'relevance'); // sorting
@@ -314,6 +320,9 @@ class VendorProductController extends Controller
                 'users.id',
                 'users.fullname',
                 'users.address',
+                'users.landmark',
+                'users.latitude',
+                'users.longitude',
                 'users.state',
                 'users.country',
                 'users.is_verified',
@@ -328,6 +337,18 @@ class VendorProductController extends Controller
                 'vendor_profiles.delivery_time',
                 'vendor_profiles.logo',
             ]);
+
+        if ($hasOrigin) {
+            $vendors->selectRaw(
+                '(6371 * acos(LEAST(1, GREATEST(-1, cos(radians(?)) * cos(radians(users.latitude)) * cos(radians(users.longitude) - radians(?)) + sin(radians(?)) * sin(radians(users.latitude)))))) AS distance_km',
+                [(float) $nearLatitude, (float) $nearLongitude, (float) $nearLatitude]
+            );
+            $vendors->orderByRaw('distance_km IS NULL ASC')->orderBy('distance_km');
+        }
+
+        if ($landmark !== '') {
+            $vendors->where('users.landmark', $landmark);
+        }
 
         // Search by vendor name, store name, or product name
         if ($search) {
@@ -360,7 +381,7 @@ class VendorProductController extends Controller
             });
         }
 
-        // Sorting
+        // Apply the user's chosen secondary sort after nearest-store ordering.
         switch ($sort) {
             case 'rating':
                 $vendors->withAvg('reviews', 'rating')->orderByDesc('reviews_avg_rating');
@@ -405,11 +426,15 @@ case 'price-low':
                 'is_verified' => $vendor->is_verified ? 'Verified' : 'Not Verified',
                 'description' => $vendor->description ?? 'Fresh produce and organic groceries',
                 'store_type' => $vendor->store_type ?? 'Grocery Store',
-                'distance' => '0.5km',
+                'distance' => isset($vendor->distance_km) ? round((float) $vendor->distance_km, 1) . ' km' : null,
+                'distance_km' => isset($vendor->distance_km) ? round((float) $vendor->distance_km, 3) : null,
                 'rating' => round($reviews->average_rating ?? 0, 1),
                 'reviews' => $reviews->review_count ?? 0,
                 'delivery_time' => $vendor->delivery_time ?? '15-30 min',
                 'address' => $vendor->address,
+                'landmark' => $vendor->landmark,
+                'latitude' => $vendor->latitude,
+                'longitude' => $vendor->longitude,
                 'opening_time'=> $vendor->opening_time,
                 'closing_time'=> $vendor->closing_time,
                 'state' => $vendor->state,

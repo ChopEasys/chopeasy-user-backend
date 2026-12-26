@@ -14,6 +14,7 @@ use App\Http\Controllers\v1\Users\ProductReviewController;
 use App\Http\Controllers\v1\Users\RecentlyViewedController;
 use App\Http\Controllers\v1\Users\VendorOrderController;
 use App\Http\Controllers\v1\Users\VendorProductController;
+use App\Http\Controllers\v1\Users\StoreDiscoveryLocationController;
 use App\Http\Controllers\v1\Users\PayoutHistoryController;
 use App\Http\Controllers\v1\Users\WishlistController;
 use App\Http\Controllers\v1\Users\PostalCodeController;
@@ -342,6 +343,7 @@ Route::post('request-tier-upgrade', [AgentController::class, 'requestTierUpgrade
 
 
     Route::get('/all/vendor', [VendorProductController::class, 'listVendors']);
+    Route::get('/discovery-locations', [StoreDiscoveryLocationController::class, 'index']);
     Route::get('/all/categories', [VendorProductController::class, 'listVendorCategories']);
     Route::get('/all/popular-products', [VendorProductController::class, 'popularProducts']);
     Route::get('/all/search-products', [VendorProductController::class, 'searchProducts']);

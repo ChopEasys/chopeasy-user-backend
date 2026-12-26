@@ -31,6 +31,15 @@ class RegisterRequest extends FormRequest
             'password'  => 'required|string|min:8|confirmed',
 
             'store_name' => 'nullable|required_if:user_type,vendor|string|max:255',
+            'landmark' => [
+                'nullable',
+                'required_if:user_type,vendor',
+                'string',
+                Rule::exists('store_discovery_locations', 'name')
+                    ->where('state', $this->input('state', 'Lagos'))
+                    ->where('lga', $this->input('lga', 'Ikorodu'))
+                    ->where('is_active', true),
+            ],
             'store_image' => 'nullable|string', 
             'cac_certificate' => 'nullable|string',
             
@@ -39,6 +48,8 @@ class RegisterRequest extends FormRequest
             'vehicle' => ['nullable', 'required_if:user_type,rider', Rule::in(['motorcycle', 'bicycle', 'car'])],
             'bank_name' => 'nullable|string|max:255',
             'lga' => 'nullable|string|max:255',
+            'state' => 'nullable|string|max:255',
+            'country' => 'nullable|string|max:255',
             'bank_code' => 'nullable|string|max:50',
             'account_number' => 'nullable|string|max:50',
             'account_name' => 'nullable|string|max:255',

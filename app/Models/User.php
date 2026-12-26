@@ -21,6 +21,7 @@ class User extends Authenticatable implements JWTSubject
         'food_wallet',
         'phoneno',
         'address',
+        'landmark',
         'lga',
         'state',
         'country',
