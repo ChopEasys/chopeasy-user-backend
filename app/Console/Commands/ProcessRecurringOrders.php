@@ -31,6 +31,27 @@ class ProcessRecurringOrders extends Command
             ->whereHas('items')
             ->whereIn('payment_type', ['daily', 'weekly', 'monthly'])
             ->where('remaining_amount', '>', 0)
+            // A customer can have only one active installment plan. Process
+            // the oldest one and leave any duplicate legacy rows untouched
+            // until an admin resolves them, rather than charging every plan.
+            ->whereNotExists(function ($olderPlan) {
+                $olderPlan->selectRaw('1')
+                    ->from('orders as older_installment_plans')
+                    ->whereColumn('older_installment_plans.user_id', 'orders.user_id')
+                    ->whereColumn('older_installment_plans.id', '<', 'orders.id')
+                    ->whereIn('older_installment_plans.payment_type', ['daily', 'weekly', 'monthly'])
+                    ->where('older_installment_plans.payment_status', 'installment')
+                    ->where('older_installment_plans.remaining_amount', '>', 0)
+                    ->where(function ($query) {
+                        $query->whereNull('older_installment_plans.status')
+                            ->orWhere('older_installment_plans.status', '!=', 'cancelled');
+                    })
+                    ->whereExists(function ($items) {
+                        $items->selectRaw('1')
+                            ->from('order_items as older_plan_items')
+                            ->whereColumn('older_plan_items.order_id', 'older_installment_plans.id');
+                    });
+            })
             ->where(function ($query) {
                 $query->where('next_due_date', '<=', now())
                     // Older versions advanced next_due_date after a failed

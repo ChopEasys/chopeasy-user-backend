@@ -412,6 +412,13 @@ class OrderController extends Controller
         }
     }
 
+    /**
+     * Creates an order and charges its initial installment.
+     *
+     * For daily, weekly, and monthly checkouts this returns HTTP 409 with an
+     * `error` message and the existing `active_order` when the customer already
+     * has an unpaid installment plan. Outright checkout remains available.
+     */
     public function checkout(Request $request)
     {
         $request->validate([
@@ -443,6 +450,36 @@ class OrderController extends Controller
 
         try {
             DB::beginTransaction();
+
+            // Serialize installment checkouts for this account. Without the
+            // user-row lock, two parallel checkout requests could both pass
+            // the active-plan check before either creates its order.
+            $user = User::query()->whereKey($user->id)->lockForUpdate()->first();
+            if (!$user) {
+                DB::rollBack();
+                return response()->json(['error' => 'User not authenticated'], 401);
+            }
+
+            if ($request->payment_type !== 'outright'
+                && ($activePlan = $this->activeInstallmentPlanForUser($user->id))) {
+                DB::rollBack();
+                Log::warning('Installment checkout blocked: user already has an active plan', [
+                    'user_id' => $user->id,
+                    'active_order_id' => $activePlan->id,
+                    'requested_payment_type' => $request->payment_type,
+                    'ip' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 500),
+                    'request_id' => $request->header('X-Request-ID'),
+                ]);
+
+                return response()->json([
+                    'error' => 'You already have an active savings plan. Complete or cancel it before starting another installment plan.',
+                    'active_order' => [
+                        'id' => $activePlan->id,
+                        'order_number' => $activePlan->order_number,
+                    ],
+                ], 409);
+            }
 
             $pricingData = $this->calculateOrderPricingData($request, $request->items);
             $totalAmount = $pricingData['total_amount'];
@@ -550,6 +587,19 @@ class OrderController extends Controller
 
             DB::commit();
 
+            if ($request->payment_type !== 'outright') {
+                Log::info('Installment checkout created', [
+                    'user_id' => $user->id,
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'payment_type' => $order->payment_type,
+                    'item_count' => $order->items()->count(),
+                    'ip' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 500),
+                    'request_id' => $request->header('X-Request-ID'),
+                ]);
+            }
+
             try {
                 app(VendorOrderPayoutNotifier::class)->notifyIfEligible($order->fresh()->load('items'));
             } catch (\Throwable $e) {
@@ -605,6 +655,25 @@ class OrderController extends Controller
         }
 
         return 'ORD-' . $newNumber;
+    }
+
+    /**
+     * There may be only one unpaid installment plan per customer. This shared
+     * lookup is used by checkout and reorder so clients cannot bypass the rule.
+     */
+    protected function activeInstallmentPlanForUser(int $userId): ?Order
+    {
+        return Order::query()
+            ->where('user_id', $userId)
+            ->whereIn('payment_type', ['daily', 'weekly', 'monthly'])
+            ->where('payment_status', 'installment')
+            ->where('remaining_amount', '>', 0)
+            ->where(function ($query) {
+                $query->whereNull('status')
+                    ->orWhere('status', '!=', 'cancelled');
+            })
+            ->latest('id')
+            ->first();
     }
 
     public function update(Request $request, Order $order)
@@ -1513,6 +1582,36 @@ class OrderController extends Controller
 
         try {
             DB::beginTransaction();
+
+            // Apply the same one-active-plan rule to reorders and serialize
+            // concurrent requests against the customer's wallet/order state.
+            $user = User::query()->whereKey($user->id)->lockForUpdate()->first();
+            if (!$user) {
+                DB::rollBack();
+                return response()->json(['error' => 'User not authenticated'], 401);
+            }
+
+            if ($request->payment_type !== 'outright'
+                && ($activePlan = $this->activeInstallmentPlanForUser($user->id))) {
+                DB::rollBack();
+                Log::warning('Installment reorder blocked: user already has an active plan', [
+                    'user_id' => $user->id,
+                    'active_order_id' => $activePlan->id,
+                    'source_order_id' => $oldOrder->id,
+                    'requested_payment_type' => $request->payment_type,
+                    'ip' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 500),
+                    'request_id' => $request->header('X-Request-ID'),
+                ]);
+
+                return response()->json([
+                    'error' => 'You already have an active savings plan. Complete or cancel it before starting another installment plan.',
+                    'active_order' => [
+                        'id' => $activePlan->id,
+                        'order_number' => $activePlan->order_number,
+                    ],
+                ], 409);
+            }
 
             $pricingData = $this->calculateOrderPricingData($request, $itemsPayload, [
                 'pickup_latitude' => $oldOrder->pickup_latitude,
