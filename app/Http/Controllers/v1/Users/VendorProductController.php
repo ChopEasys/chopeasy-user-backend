@@ -420,14 +420,19 @@ case 'price-low':
                 ->select(DB::raw('AVG(rating) as average_rating, COUNT(*) as review_count'))
                 ->first();
 
+            $distanceKm = isset($vendor->distance_km) ? (float) $vendor->distance_km : null;
+            $formattedDistance = $distanceKm === null
+                ? null
+                : ($distanceKm < 0.05 ? '<0.1 km' : number_format(round($distanceKm, 1), 1) . ' km');
+
             return [
                 'id' => $vendor->id,
                 'name' => $vendor->fullname,
                 'is_verified' => $vendor->is_verified ? 'Verified' : 'Not Verified',
                 'description' => $vendor->description ?? 'Fresh produce and organic groceries',
                 'store_type' => $vendor->store_type ?? 'Grocery Store',
-                'distance' => isset($vendor->distance_km) ? round((float) $vendor->distance_km, 1) . ' km' : null,
-                'distance_km' => isset($vendor->distance_km) ? round((float) $vendor->distance_km, 3) : null,
+                'distance' => $formattedDistance,
+                'distance_km' => $distanceKm === null ? null : round($distanceKm, 3),
                 'rating' => round($reviews->average_rating ?? 0, 1),
                 'reviews' => $reviews->review_count ?? 0,
                 'delivery_time' => $vendor->delivery_time ?? '15-30 min',

@@ -25,6 +25,7 @@ class StoreDiscoveryLocationSeeder extends Seeder
             ['Ikorodu Central', 'Ikorodu BRT Terminal', 'landmark', 'BRT Terminal, Bus Terminal', 6.6220, 3.5000, false],
             ['Ikorodu Central', 'Oriwu Central Mosque', 'landmark', 'Oriwu Mosque, Garage', 6.6190, 3.5060, false],
             ['Ikorodu Central', 'Ikorodu Central Mosque', 'landmark', 'Central Mosque', 6.6180, 3.5070, false],
+            ['Ikorodu Central', 'Aga', 'landmark', 'Aga, Ikorodu', 6.6060, 3.5760, true],
             // Ikorodu West
             ['Ikorodu West', 'Agric', 'neighbourhood', 'Agric Bus Stop', 6.6050, 3.5100, true],
             ['Ikorodu West', 'Ogolonto', 'neighbourhood', 'Ogolonto Bus Stop', 6.6070, 3.5150, false],
@@ -55,6 +56,7 @@ class StoreDiscoveryLocationSeeder extends Seeder
             // Ijede
             ['Ijede', 'Ijede', 'neighbourhood', 'Ijede Town', 6.5630, 3.5980, true],
             ['Ijede', 'Oke-Eletu', 'neighbourhood', 'Oke Eletu', 6.5850, 3.6000, false],
+            ['Ijede', 'Elepe', 'landmark', 'Elepe, Ijede Road', 6.61457, 3.56904, true],
             // Imota
             ['Imota', 'Imota', 'neighbourhood', 'Imota Market', 6.6639, 3.6700, true],
             ['Imota', 'Isiu', 'neighbourhood', 'Isiu Town', 6.6440, 3.6420, false],
