@@ -60,12 +60,13 @@ class StoreDiscoveryLocationSeeder extends Seeder
             ['Imota', 'Isiu', 'neighbourhood', 'Isiu Town', 6.6440, 3.6420, false],
             ['Imota', 'Gberigbe', 'neighbourhood', 'Gberigbe Town', 6.6500, 3.6210, false],
             ['Imota', 'Imota Market', 'landmark', 'Imota', 6.6639, 3.6700, false],
-            // Popular Lagos discovery locations. Vendors can be added here as coverage expands.
-            // ['Ikeja', 'Ikeja City Mall', 'landmark', 'Ikeja Mall, Alausa', 6.6018, 3.3513, true],
-            // ['Ikeja', 'Computer Village', 'landmark', 'Otigba, Ikeja', 6.5952, 3.3420, true],
-            // ['Kosofe', 'Maryland', 'neighbourhood', 'Maryland Mall, Maryland Lagos', 6.5741, 3.3674, true],
-            // ['Lagos Mainland', 'Yaba', 'neighbourhood', 'Yaba, Sabo Yaba', 6.5156, 3.3860, true],
         ];
+
+        // Keep the discovery directory limited to Ikorodu and remove locations
+        // seeded previously for other LGAs, such as Computer Village and Yaba.
+        DB::table('store_discovery_locations')
+            ->where('lga', '!=', 'Ikorodu')
+            ->delete();
 
         foreach ($locations as [$ward, $name, $type, $aliases, $latitude, $longitude, $featured]) {
             $lga = in_array($ward, ['Ikorodu Central', 'Ikorodu West', 'Ikorodu North', 'Igbogbo-Baiyeku', 'Ijede', 'Imota'], true)
