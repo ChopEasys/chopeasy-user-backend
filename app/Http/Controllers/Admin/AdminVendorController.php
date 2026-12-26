@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\StoreDiscoveryLocation;
 use App\Models\VendorOrder;
 use App\Models\VendorProductItem;
 use Illuminate\Http\JsonResponse;
@@ -70,6 +71,11 @@ class AdminVendorController extends Controller
                 'items_count' => (int) ($itemsByVendor[$vendor->id] ?? 0),
                 'total_revenue' => (float) ($revenueByVendor[$vendor->id] ?? 0),
                 'joined_at' => $vendor->created_at->format('Y-m-d'),
+                'address' => $vendor->address,
+                'landmark' => $vendor->landmark,
+                'latitude' => $vendor->latitude,
+                'longitude' => $vendor->longitude,
+                'location_is_set' => $vendor->latitude !== null && $vendor->longitude !== null,
             ];
         });
 
@@ -144,7 +150,53 @@ class AdminVendorController extends Controller
                 'items_count' => $itemsCount,
                 'total_revenue' => (float) $totalRevenue,
                 'joined_at' => $vendor->created_at->format('Y-m-d'),
+                'address' => $vendor->address,
+                'landmark' => $vendor->landmark,
+                'latitude' => $vendor->latitude,
+                'longitude' => $vendor->longitude,
+                'location_is_set' => $vendor->latitude !== null && $vendor->longitude !== null,
                 'order_items' => $orderItems,
+            ],
+        ]);
+    }
+
+    /** Assign a known discovery landmark to an existing vendor store. */
+    public function updateDiscoveryLocation(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'discovery_location_id' => ['required', 'integer', 'exists:store_discovery_locations,id'],
+        ]);
+
+        $vendor = User::where('user_type', 'vendor')->find($id);
+        if (!$vendor) {
+            return response()->json(['error' => 'Vendor not found'], 404);
+        }
+
+        $location = StoreDiscoveryLocation::query()
+            ->where('is_active', true)
+            ->where('id', $validated['discovery_location_id'])
+            ->first();
+
+        if (!$location || $location->latitude === null || $location->longitude === null) {
+            return response()->json(['error' => 'Choose an active discovery location with coordinates.'], 422);
+        }
+
+        $vendor->forceFill([
+            'landmark' => $location->name,
+            'lga' => $location->lga,
+            'state' => $location->state,
+            'latitude' => $location->latitude,
+            'longitude' => $location->longitude,
+        ])->save();
+
+        return response()->json([
+            'message' => 'Vendor discovery location updated successfully.',
+            'data' => [
+                'id' => (string) $vendor->id,
+                'landmark' => $vendor->landmark,
+                'latitude' => (float) $vendor->latitude,
+                'longitude' => (float) $vendor->longitude,
+                'location_is_set' => true,
             ],
         ]);
     }

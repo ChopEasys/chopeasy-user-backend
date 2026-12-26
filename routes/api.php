@@ -220,6 +220,7 @@ Route::post('request-tier-upgrade', [AgentController::class, 'requestTierUpgrade
         // Admin Vendors, Products, Agents, Notifications
         Route::get('/admin/vendors', [AdminVendorController::class, 'index']);
         Route::get('/admin/vendors/{id}', [AdminVendorController::class, 'show']);
+        Route::put('/admin/vendors/{id}/discovery-location', [AdminVendorController::class, 'updateDiscoveryLocation']);
         Route::get('/admin/products', [AdminProductController::class, 'index']);
         Route::get('/admin/agents', [AdminAgentController::class, 'index']);
           Route::get('/admin/agents/tier-upgrades', [AdminAgentController::class, 'getTierUpgradeRequests']);
