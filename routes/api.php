@@ -186,6 +186,7 @@ Route::post('request-tier-upgrade', [AgentController::class, 'requestTierUpgrade
         Route::patch('/admin/orders/{orderId}/status', [OrderController::class, 'updateOrderStatusForAdmin']);
         Route::get('/admin/users', [AuthController::class, 'getAllUsersForAdmin']);
         Route::get('/admin/users/{id}', [AuthController::class, 'getSingleUserForAdmin']);
+        Route::put('/admin/users/{id}/location', [AuthController::class, 'updateUserLocationForAdmin'])->middleware('permission:manage_users');
         Route::post('/admin/users/{id}/toggle-status', [AuthController::class, 'toggleUserStatus']);
         Route::delete('/admin/users/{id}', [AuthController::class, 'deleteUser'])->middleware('permission:manage_users');
         Route::post('/admin/users/{id}/wallet-adjustments', [AdminTransactionController::class, 'adjustWallet'])->middleware('permission:manage_users');

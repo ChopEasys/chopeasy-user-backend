@@ -315,6 +315,8 @@ class AuthController extends Controller
                     'full_name' => $user->fullname ?? $user->email,
                     'email' => $user->email,
                     'phone' => $user->phoneno,
+                    'latitude' => $user->latitude === null ? null : (float) $user->latitude,
+                    'longitude' => $user->longitude === null ? null : (float) $user->longitude,
                     'wallet_balance' => $mainWalletBalance + $foodWalletBalance,
                     'main_wallet_balance' => $mainWalletBalance,
                     'food_wallet_balance' => $foodWalletBalance,
@@ -373,6 +375,31 @@ class AuthController extends Controller
                 'message' => "User not found",
             ], 404);
         }
+    }
+
+    public function updateUserLocationForAdmin(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'latitude' => ['present', 'nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['present', 'nullable', 'numeric', 'between:-180,180'],
+        ]);
+
+        if ((($validated['latitude'] ?? null) === null) !== (($validated['longitude'] ?? null) === null)) {
+            return response()->json(['message' => 'Latitude and longitude must both be provided, or both be cleared.'], 422);
+        }
+
+        $user = User::findOrFail($id);
+        $user->latitude = $validated['latitude'] ?? null;
+        $user->longitude = $validated['longitude'] ?? null;
+        $user->save();
+
+        return response()->json([
+            'message' => 'User location updated successfully.',
+            'data' => [
+                'latitude' => $user->latitude === null ? null : (float) $user->latitude,
+                'longitude' => $user->longitude === null ? null : (float) $user->longitude,
+            ],
+        ]);
     }
 
    public function updateProfile(Request $request)

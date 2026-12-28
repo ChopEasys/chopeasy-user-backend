@@ -309,6 +309,11 @@ class VendorProductController extends Controller
         $hasOrigin = is_numeric($nearLatitude) && is_numeric($nearLongitude)
             && (float) $nearLatitude >= -90 && (float) $nearLatitude <= 90
             && (float) $nearLongitude >= -180 && (float) $nearLongitude <= 180;
+        $customerLatitude = $request->input('customer_latitude');
+        $customerLongitude = $request->input('customer_longitude');
+        $hasCustomerOrigin = is_numeric($customerLatitude) && is_numeric($customerLongitude)
+            && (float) $customerLatitude >= -90 && (float) $customerLatitude <= 90
+            && (float) $customerLongitude >= -180 && (float) $customerLongitude <= 180;
         $uom = $request->get('uom'); // unit filter
         $price = $request->get('price'); // price filter
         $sort = $request->get('sort', 'relevance'); // sorting
@@ -340,10 +345,17 @@ class VendorProductController extends Controller
 
         if ($hasOrigin) {
             $vendors->selectRaw(
-                '(6371 * acos(LEAST(1, GREATEST(-1, cos(radians(?)) * cos(radians(users.latitude)) * cos(radians(users.longitude) - radians(?)) + sin(radians(?)) * sin(radians(users.latitude)))))) AS distance_km',
+                '(6371 * acos(LEAST(1, GREATEST(-1, cos(radians(?)) * cos(radians(users.latitude)) * cos(radians(users.longitude) - radians(?)) + sin(radians(?)) * sin(radians(users.latitude)))))) AS discovery_distance_km',
                 [(float) $nearLatitude, (float) $nearLongitude, (float) $nearLatitude]
             );
-            $vendors->orderByRaw('distance_km IS NULL ASC')->orderBy('distance_km');
+            $vendors->orderByRaw('discovery_distance_km IS NULL ASC')->orderBy('discovery_distance_km');
+        }
+
+        if ($hasCustomerOrigin) {
+            $vendors->selectRaw(
+                '(6371 * acos(LEAST(1, GREATEST(-1, cos(radians(?)) * cos(radians(users.latitude)) * cos(radians(users.longitude) - radians(?)) + sin(radians(?)) * sin(radians(users.latitude)))))) AS distance_km',
+                [(float) $customerLatitude, (float) $customerLongitude, (float) $customerLatitude]
+            );
         }
 
         if ($landmark !== '') {
