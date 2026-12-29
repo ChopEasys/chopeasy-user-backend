@@ -473,7 +473,7 @@ class OrderController extends Controller
                 ]);
 
                 return response()->json([
-                    'error' => 'You already have an active savings plan. Complete or cancel it before starting another installment plan.',
+                    'error' => 'You already have an active savings plan. Complete it before starting another savings plan. You can view its progress in Track Savings.',
                     'active_order' => [
                         'id' => $activePlan->id,
                         'order_number' => $activePlan->order_number,
@@ -1605,7 +1605,7 @@ class OrderController extends Controller
                 ]);
 
                 return response()->json([
-                    'error' => 'You already have an active savings plan. Complete or cancel it before starting another installment plan.',
+                    'error' => 'You already have an active savings plan. Complete it before starting another savings plan. You can view its progress in Track Savings.',
                     'active_order' => [
                         'id' => $activePlan->id,
                         'order_number' => $activePlan->order_number,
